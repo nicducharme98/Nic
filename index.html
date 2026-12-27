@@ -84,6 +84,13 @@ td.nm{cursor:pointer}
 .lockb:disabled{opacity:.5}
 td.chg{outline:2px dashed var(--text);outline-offset:-2px}
 .tw.editing td[data-ri]{cursor:pointer}
+button.rbar{display:flex;justify-content:space-between;align-items:center;width:100%;margin:0 0 6px;padding:10px 12px;background:transparent;color:var(--text);border:2px solid var(--accent);border-radius:12px;font-weight:600}
+button.rbar span{font-size:13px;font-weight:400;color:var(--muted)}
+button.rbar.bad{border-color:var(--warn);background:color-mix(in srgb,var(--warn) 14%,transparent);color:var(--warn)}
+button.rbar.bad span{color:var(--warn)}
+button.rbar.done{opacity:.5;border-style:dashed}
+#asg{position:fixed;inset:0;background:rgba(0,0,0,.5);display:flex;align-items:flex-end;justify-content:center;z-index:50}
+#asg[hidden]{display:none}
 </style>
 </head>
 <body>
@@ -128,6 +135,7 @@ td.chg{outline:2px dashed var(--text);outline-offset:-2px}
 <textarea id="expt" readonly hidden style="width:100%;height:140px;margin-top:8px;font:11px monospace;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:8px"></textarea></div>
 <p class="m" id="off" style="text-align:center;margin-top:24px;font-size:12px"></p>
 
+<div id="asg" hidden><div class="pcard"><div class="s"><b id="asgt"></b><button class="x" id="asgc" aria-label="Close">×</button></div><div class="sg" id="asgb"></div><div class="row" style="margin-top:10px"><label>Not in the list? New initials<input id="asgn" maxlength="4" style="text-transform:uppercase"></label><button class="sec" id="asgg" style="align-self:flex-end">Add new</button></div></div></div>
 <div id="pop" hidden><div class="pcard"><div class="s"><b id="popt"></b><button class="x" id="popc" aria-label="Close">×</button></div><div class="sg" id="popb"></div><div class="row" style="margin-top:10px"><label>Other time<input type="time" id="popo"></label><button class="sec" id="popg" style="align-self:flex-end">Use</button></div><label class="ck" style="margin-top:12px"><input type="checkbox" id="popf">Counts as staffing today</label>
 <button class="sec big" id="popn">Not working today</button></div></div>
 <script src="./tess/tesseract.min.js"></script>
@@ -317,6 +325,11 @@ function bestAngle(g,w,h){
 }
 function editDist(a,b){const d=[];for(let i=0;i<=a.length;i++){d[i]=[i];for(let j=1;j<=b.length;j++)d[i][j]=i?0:j}
   for(let i=1;i<=a.length;i++)for(let j=1;j<=b.length;j++)d[i][j]=Math.min(d[i-1][j]+1,d[i][j-1]+1,d[i-1][j-1]+(a[i-1]===b[j-1]?0:1));return d[a.length][b.length]}
+const CONF=['DOQ','ILJ','UV','MNH','EF','PR','CG','SB'];
+const subCost=(a,b)=>a===b?0:CONF.some(c=>c.includes(a)&&c.includes(b))?0.4:1;
+function cDist(a,b){const d=[];for(let i=0;i<=a.length;i++){d[i]=[i];for(let j=1;j<=b.length;j++)d[i][j]=i?0:j}
+  for(let i=1;i<=a.length;i++)for(let j=1;j<=b.length;j++)d[i][j]=Math.min(d[i-1][j]+1,d[i][j-1]+1,d[i-1][j-1]+subCost(a[i-1],b[j-1]));return d[a.length][b.length]}
+function rankKnown(toks,known){return known.map(k=>({ini:k,cost:Math.min(...toks.map(t=>cDist(t,k)),9)})).sort((a,b)=>a.cost-b.cost)}
 function parseRowText(t,known){
   const t0=t.replace(/[|\[\]{}_~]/g,' ');
   if(!/(fle[xk]|ma[xk]\s*sh|lot\s*pri|prime)/i.test(t0)||/leave|rdo/i.test(t0))return null;
@@ -339,7 +352,7 @@ function parseRowText(t,known){
   for(const tk of toks){for(const v of variants(tk))if(K.includes(v)){ini=v;break}if(ini)break}
   if(!ini){for(const tk of toks.slice().reverse()){for(const v of variants(tk)){const c=K.filter(k=>editDist(k,v)<=1);if(c.length===1){ini=c[0];break}}if(ini)break}}
   if(!ini){const tk=toks[toks.length-1];ini=tk.length>2?tk.slice(-2):tk}
-  return{ini,start:st.s,strict,known:K.includes(ini)};
+  return{ini,start:st.s,strict,known:K.includes(ini),toks:[...new Set(toks.flatMap(variants))].slice(0,8)};
 }
 
 let worker=null;
@@ -390,47 +403,74 @@ async function readPass(wk,g0,w,h,r,known,say){
   }
   return rows;
 }
-function mergeRows(sets){
-  const v={};
-  sets.forEach(rows=>rows.forEach(r=>{if(!r.strict)return;const k=r.ini+'|'+r.start;if(!v[k])v[k]={ini:r.ini,start:r.start,known:r.known,n:0};v[k].n++}));
-  const all=Object.values(v),best={};
-  all.filter(x=>x.known).forEach(x=>{if(!best[x.ini]||x.n>best[x.ini].n)best[x.ini]=x});
-  const groups=[];
-  all.filter(x=>!x.known).sort((a,b)=>b.n-a.n).forEach(x=>{
-    const g=groups.find(g=>g.start===x.start&&g.items.some(y=>editDist(y.ini,x.ini)<=1));
-    if(g)g.items.push(x);else groups.push({start:x.start,items:[x]});
+let STG=[];
+function mergeRows(sets,known){
+  const exact={},unk=[];
+  sets.forEach(rows=>rows.forEach(r=>{
+    if(!r.strict)return;
+    if(r.known){const e=exact[r.ini+'|'+r.start]||(exact[r.ini+'|'+r.start]={ini:r.ini,start:r.start,n:0});e.n++}
+    else{const u=unk.find(x=>x.start===r.start&&x.toks.some(a=>r.toks.some(b=>cDist(a,b)<=0.8)));
+      if(u){u.n++;r.toks.forEach(t=>{if(!u.toks.includes(t))u.toks.push(t)})}else unk.push({start:r.start,toks:r.toks.slice(),guess:r.ini,n:1})}
+  }));
+  const best={};Object.values(exact).forEach(x=>{if(!best[x.ini]||x.n>best[x.ini].n)best[x.ini]=x});
+  const out=Object.values(best).map(x=>({ini:x.ini,start:x.start,ok:true}));
+  const matched=new Set(out.map(x=>x.ini));
+  unk.sort((a,b)=>b.n-a.n).forEach(u=>{
+    const all=rankKnown(u.toks,known),top=all[0];
+    if(top&&top.cost<=1&&matched.has(top.ini)&&out.some(o=>o.ini===top.ini&&o.start===u.start))return;
+    const free=all.filter(c=>!matched.has(c.ini));
+    if(free[0]&&free[0].cost<=1&&(!free[1]||free[1].cost-free[0].cost>=0.4)){matched.add(free[0].ini);out.push({ini:free[0].ini,start:u.start,ok:true,fuzzy:true})}
+    else out.push({ini:null,guess:u.guess,start:u.start,ok:false,cands:free.map(c=>c.ini)});
   });
-  return{auto:Object.values(best),review:groups.map(g=>g.items[0]).sort((a,b)=>a.start<b.start?-1:a.start>b.start?1:0).slice(0,12)};
+  return out.sort((a,b)=>a.start<b.start?-1:a.start>b.start?1:0).slice(0,24);
 }
-function showReview(items){
+function renderStage(){
   const rev=$('rev');rev.innerHTML='';
-  if(!items.length)return;
-  const h=document.createElement('p');h.className='m';h.style.margin='12px 0 6px';
-  h.textContent='These rows were read, but the initials didn\u2019t match anyone saved. Fix the initials and tap Add, or skip:';rev.appendChild(h);
-  items.forEach(x=>{
-    const row=document.createElement('div');row.className='row';row.style.marginBottom='6px';
-    row.innerHTML='<span class="m" style="min-width:58px"></span><input maxlength="4" style="width:72px;text-transform:uppercase"><button class="sec">Add</button><button class="x" aria-label="Skip">×</button>';
-    row.querySelector('span').textContent=ap(toM(x.start));
-    const inp=row.querySelector('input');inp.value=x.ini;
-    row.querySelector('.sec').onclick=()=>{const ini=inp.value.trim().toUpperCase();if(!ini)return;ensure(ini);st.roster=st.roster.filter(r=>r.ini!==ini);st.roster.push({ini,start:x.start});save();renderEmps();row.remove()};
-    row.querySelector('.x').onclick=()=>row.remove();
-    rev.appendChild(row);
+  if(!STG.length)return;
+  const ready=STG.filter(x=>x.ok&&!x.done),head=document.createElement('div');
+  head.className='row';head.style.cssText='margin:12px 0 6px;justify-content:space-between';
+  head.innerHTML='<span class="m">Read from the photo</span>';
+  const all=document.createElement('button');all.textContent='Add all ('+ready.length+')';all.disabled=!ready.length;all.onclick=addAllStage;
+  head.appendChild(all);rev.appendChild(head);
+  STG.forEach(x=>{
+    const b=document.createElement('button');b.className='rbar'+(x.ok?'':' bad')+(x.done?' done':'');
+    b.innerHTML='<b></b><span></span>';
+    b.querySelector('b').textContent=x.ok?x.ini:(x.guess+'?');
+    b.querySelector('span').textContent=x.done?'✓ added':ap(toM(x.start))+(x.ok?' · tap to add':' · tap to assign');
+    b.onclick=()=>x.done?0:x.ok?addStage(x):openAssign(x);
+    rev.appendChild(b);
   });
+}
+function putStage(x){ensure(x.ini);st.roster=st.roster.filter(r=>r.ini!==x.ini);st.roster.push({ini:x.ini,start:x.start});x.done=true}
+function addStage(x){putStage(x);save();renderEmps();renderStage()}
+function addAllStage(){STG.filter(x=>x.ok&&!x.done).forEach(putStage);save();renderEmps();renderStage()}
+function openAssign(x){
+  $('asgt').textContent='Who is '+x.guess+'? ('+ap(toM(x.start))+' shift)';
+  const b=$('asgb');b.innerHTML='';
+  const taken=new Set(STG.filter(y=>y.ok).map(y=>y.ini).concat(st.roster.map(r=>r.ini)));
+  const list=(x.cands||[]).filter(i=>!taken.has(i));
+  st.emps.map(e=>e.ini).filter(i=>!taken.has(i)&&!list.includes(i)).forEach(i=>list.push(i));
+  list.forEach((i,k)=>{const c=document.createElement('button');c.innerHTML='<b></b><span></span>';c.querySelector('b').textContent=i;c.querySelector('span').textContent=k===0?'best guess':'';c.onclick=()=>{x.ini=i;x.ok=true;$('asg').hidden=true;renderStage()};b.appendChild(c)});
+  if(!list.length){b.innerHTML='<p class="m" style="grid-column:1/-1;margin:0">Everyone saved is already on the roster. Add new initials below.</p>'}
+  $('asgn').value='';
+  $('asgg').onclick=()=>{const i=$('asgn').value.trim().toUpperCase();if(!i)return;x.ini=i;x.ok=true;$('asg').hidden=true;renderStage()};
+  $('asgc').onclick=()=>{$('asg').hidden=true};
+  $('asg').hidden=false;
 }
 $('pick').onclick=()=>$('ph').click();
 $('ph').onchange=async()=>{
   const f=$('ph').files[0];$('ph').value='';if(!f)return;
-  const rs=$('rs'),btn=$('pick');$('rev').innerHTML='';
+  const rs=$('rs'),btn=$('pick');$('rev').innerHTML='';STG=[];
   try{
     btn.disabled=true;rs.textContent='Preparing photo…';await sleep();
     const im=await loadGray(f,2200),known=st.emps.map(e=>e.ini),wk=await getWorker(),sets=[];
     for(const r of [1,2])sets.push(await readPass(wk,im.g,im.w,im.h,r,known,m=>{rs.textContent='Reading photo (pass '+r+' of 2): '+m+'…'}));
-    const m=mergeRows(sets);
     $('rawt').textContent=JSON.stringify(sets,null,0);$('raw').hidden=false;
-    if(!m.auto.length&&!m.review.length){rs.textContent='I couldn\u2019t find any rows for people working today. Try a straighter, closer, evenly lit photo, or tap people below.';return}
-    st.roster=m.auto.map(x=>({ini:x.ini,start:x.start}));save();renderRoster();renderEmps();
-    rs.textContent='Added '+m.auto.length+' '+(m.auto.length===1?'person':'people')+' to today\u2019s roster'+(m.review.length?', and '+m.review.length+' row'+(m.review.length>1?'s need':' needs')+' a look below':'')+'. Please check the times, then generate.';
-    showReview(m.review);
+    STG=mergeRows(sets,known);
+    if(!STG.length){rs.textContent='I couldn\u2019t find any rows for people working today. Try a straighter, closer, evenly lit photo, or tap people below.';return}
+    renderStage();
+    const bad=STG.filter(x=>!x.ok).length;
+    rs.textContent='Read '+STG.length+' row'+(STG.length>1?'s':'')+' from the photo'+(bad?' ('+bad+' in red need you to pick who it is)':'')+'. Check the times, then tap Add all.';
   }catch(e){const m=(e&&e.message)||'error';rs.textContent=/engine/.test(m)?'The photo-reading files didn\u2019t load from this site. Make sure the whole folder, including the \u201ctess\u201d folder, was uploaded, then reopen the app while online. You can still tap people below.':'Couldn\u2019t read the photo ('+m+'). Try again or tap people below.'}
   finally{btn.disabled=false}
 };
