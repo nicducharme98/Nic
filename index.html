@@ -91,6 +91,9 @@ button.rbar.bad span{color:var(--warn)}
 button.rbar.done{opacity:.5;border-style:dashed}
 #asg{position:fixed;inset:0;background:rgba(0,0,0,.5);display:flex;align-items:flex-end;justify-content:center;z-index:50}
 #asg[hidden]{display:none}
+#crn[hidden]{display:none!important}
+#crn .sec{color:#fff}
+#ver{position:fixed;right:8px;bottom:calc(6px + env(safe-area-inset-bottom,0px));font-size:11px;color:var(--muted);opacity:.75;pointer-events:none;z-index:5}
 </style>
 </head>
 <body>
@@ -116,9 +119,15 @@ button.rbar.done{opacity:.5;border-style:dashed}
   <div class="tiles" id="tilesOff"></div>
   <button class="sec big" id="clr">Clear today's roster</button>
   <p class="m" style="margin:14px 0 6px">Or fill the roster from a photo of the duty board:</p>
+  <details class="m" style="margin:0 0 8px;font-size:13px"><summary>How to take a photo that reads well</summary><ul style="padding-left:18px">
+  <li>On the computer, make the Duty Board window as large as you can (maximize it, large font view if available).</li>
+  <li>Stand straight in front of the screen with the phone level, not off to one side or tilted.</li>
+  <li>Fill the frame with the table, from the column titles to the last name.</li>
+  <li>Tap the screen to focus, hold still, and avoid glare and flash.</li>
+  <li>If you see wavy stripes, move slightly closer or farther and retake.</li></ul></details>
   <input type="file" id="ph" accept="image/*" hidden>
   <button class="big" id="pick" style="margin-top:0">📷 Take or choose a photo of the duty board</button>
-  <p class="m" style="margin:8px 0 0;font-size:12px">Photos are read on this phone and never uploaded. Reading takes up to a minute. It works best straight-on and close, in even light. Initials it can’t match are listed for you to fix.</p>
+  <p class="m" style="margin:8px 0 0;font-size:12px">Photos are read on this phone and never uploaded. Reading can take a few minutes. It works best straight-on and close, so the table fills the frame, in even light. Initials it can’t match are listed for you to fix.</p>
   <p class="m" id="rs" style="margin:8px 0 0"></p>
   <div id="rev"></div>
   <details id="raw" hidden><summary class="m">Show what was read</summary><pre id="rawt" style="white-space:pre-wrap;font-size:11px;color:var(--muted)"></pre></details>
@@ -135,12 +144,18 @@ button.rbar.done{opacity:.5;border-style:dashed}
 <textarea id="expt" readonly hidden style="width:100%;height:140px;margin-top:8px;font:11px monospace;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:8px"></textarea></div>
 <p class="m" id="off" style="text-align:center;margin-top:24px;font-size:12px"></p>
 
+<div id="crn" hidden style="position:fixed;inset:0;z-index:60;background:#000;color:#fff;display:flex;flex-direction:column;align-items:center;padding:max(10px,env(safe-area-inset-top)) 8px max(10px,env(safe-area-inset-bottom))">
+<p style="margin:0 0 8px;font-size:14px;text-align:center">Drag the 4 dots to the corners of the table: from <b>Initials</b> to the right edge of <b>Work Type</b>, column titles to last name.</p>
+<canvas id="crc" style="touch-action:none;max-width:100%"></canvas>
+<div style="display:flex;gap:8px;margin-top:10px"><button id="crok">Straighten and read</button><button id="crskip" class="sec">Read as is</button><button id="crno" class="sec">Cancel</button></div></div>
 <div id="asg" hidden><div class="pcard"><div class="s"><b id="asgt"></b><button class="x" id="asgc" aria-label="Close">×</button></div><div class="sg" id="asgb"></div><div class="row" style="margin-top:10px"><label>Not in the list? New initials<input id="asgn" maxlength="4" style="text-transform:uppercase"></label><button class="sec" id="asgg" style="align-self:flex-end">Add new</button></div></div></div>
 <div id="pop" hidden><div class="pcard"><div class="s"><b id="popt"></b><button class="x" id="popc" aria-label="Close">×</button></div><div class="sg" id="popb"></div><div class="row" style="margin-top:10px"><label>Other time<input type="time" id="popo"></label><button class="sec" id="popg" style="align-self:flex-end">Use</button></div><label class="ck" style="margin-top:12px"><input type="checkbox" id="popf">Counts as staffing today</label>
 <button class="sec big" id="popn">Not working today</button></div></div>
 <script src="./tess/tesseract.min.js"></script>
+<div id="ver"></div>
 <script>
 const $=id=>document.getElementById(id);
+const APP_VERSION='24';$('ver').textContent='v'+APP_VERSION;
 const OPEN=6,CLOSE=23,WF=8,WT=17;
 const fmt=h=>{const x=h%24;return (x%12||12)+(x>=12?'pm':'am')};
 const lab=h=>{const x=h%24;return (x%12||12)+(x>=12?'p':'a')};
@@ -332,7 +347,7 @@ function cDist(a,b){const d=[];for(let i=0;i<=a.length;i++){d[i]=[i];for(let j=1
 function rankKnown(toks,known){return known.map(k=>({ini:k,cost:Math.min(...toks.map(t=>cDist(t,k)),9)})).sort((a,b)=>a.cost-b.cost)}
 function parseRowText(t,known){
   const t0=t.replace(/[|\[\]{}_~]/g,' ');
-  if(!/(fle[xk]|ma[xk]\s*sh|lot\s*pri|prime)/i.test(t0)||/leave|rdo/i.test(t0))return null;
+  if(!/(fle[xk]|ma[xk]\s*sh|lot\s*pri|prime)/i.test(t0)||/leave|rdo/i.test(t0)||/\bNW\b/.test(t0))return null;
   const times=[];
   for(const m of t0.matchAll(/[0-9][0-9:.;,]*[0-9]/g)){
     let d=m[0].replace(/[^0-9]/g,'');
@@ -343,13 +358,13 @@ function parseRowText(t,known){
     if(hh<24&&mm<60)times.push({s:d.slice(0,2)+':'+d.slice(2),m:hh*60+mm,i:m.index});
   }
   if(!times.length)return null;
-  const st=times[0],en=times[1];
+  const st=times[0],en=times[1];if(st.m<330||st.m>990)return null;
   const strict=!!en&&(((en.m-st.m+1440)%1440)>=420&&((en.m-st.m+1440)%1440)<=660);
   const toks=(t0.slice(0,st.i).match(/[A-Za-z]{2,4}/g)||[]).map(x=>x.toUpperCase());
   if(!toks.length)return null;
   const K=known||[];let ini=null;
   const variants=tok=>{const v=[tok];if(tok.length>=3){v.push(tok.slice(-2),tok.slice(0,2))}return v};
-  for(const tk of toks){for(const v of variants(tk))if(K.includes(v)){ini=v;break}if(ini)break}
+  for(const tk of toks.slice().reverse()){for(const v of variants(tk))if(K.includes(v)){ini=v;break}if(ini)break}
   if(!ini){for(const tk of toks.slice().reverse()){for(const v of variants(tk)){const c=K.filter(k=>editDist(k,v)<=1);if(c.length===1){ini=c[0];break}}if(ini)break}}
   if(!ini){const tk=toks[toks.length-1];ini=tk.length>2?tk.slice(-2):tk}
   return{ini,start:st.s,strict,known:K.includes(ini),toks:[...new Set(toks.flatMap(variants))].slice(0,8)};
@@ -384,10 +399,32 @@ function grayCanvas(g,w,y0,y1){
   for(let i=0,o=y0*w;i<w*h;i++,o++){const v=Math.max(0,Math.min(255,g[o]|0));im.data[i*4]=im.data[i*4+1]=im.data[i*4+2]=v;im.data[i*4+3]=255}
   x.putImageData(im,0,0);return c;
 }
-async function readPass(wk,g0,w,h,r,known,say){
+
+function scaleGray(g,w,h,k){
+  const W=Math.round(w*k),H=Math.round(h*k),o=new Float32Array(W*H);
+  for(let y=0;y<H;y++){const sy=Math.min(h-1.001,y/k),y0=Math.floor(sy),fy=sy-y0;
+    for(let x=0;x<W;x++){const sx=Math.min(w-1.001,x/k),x0=Math.floor(sx),fx=sx-x0,i=y0*w+x0;
+      o[y*W+x]=g[i]*(1-fx)*(1-fy)+g[i+1]*fx*(1-fy)+g[i+w]*(1-fx)*fy+g[i+w+1]*fx*fy}}
+  return{g:o,w:W,h:H};
+}
+
+async function estTilt(wk,g0,w,h){
+  const s=scaleGray(g0,w,h,0.7),g=stretch(boxBlur(s.g,s.w,s.h,1));
+  await wk.setParameters({tessedit_pageseg_mode:'11',preserve_interword_spaces:'1'});
+  const {data}=await wk.recognize(grayCanvas(g,s.w,0,s.h),{},{blocks:true,text:true});
+  const words=data.words||(data.blocks||[]).flatMap(b=>(b.paragraphs||[]).flatMap(p=>(p.lines||[]).flatMap(l=>l.words||[])));
+  const pts=words.filter(x=>/^(WK|NW)\.?$/i.test((x.text||'').trim())).map(x=>[(x.bbox.x0+x.bbox.x1)/2,(x.bbox.y0+x.bbox.y1)/2]);
+  if(pts.length<6)return{ang:0,n:pts.length};
+  const fit=P=>{const n=P.length,mx=P.reduce((a,p)=>a+p[0],0)/n,my=P.reduce((a,p)=>a+p[1],0)/n;let sxy=0,syy=0;P.forEach(p=>{sxy+=(p[0]-mx)*(p[1]-my);syy+=(p[1]-my)*(p[1]-my)});const b=sxy/syy;return{b,a:mx-b*my}};
+  let keep=pts;
+  for(let it=0;it<3;it++){const f=fit(keep),res=keep.map(p=>Math.abs(p[0]-(f.a+f.b*p[1]))),med=res.slice().sort((x,y)=>x-y)[keep.length>>1];keep=keep.filter((p,i)=>res[i]<=Math.max(8,med*2.5));if(keep.length<4)break}
+  const f=fit(keep.length>=4?keep:pts);
+  return{ang:Math.atan(f.b)*180/Math.PI,n:keep.length};
+}
+async function readPass(wk,g0,w,h,r,known,say,tilt){
   say('cleaning up the photo');await sleep();
   const g=stretch(boxBlur(g0,w,h,r));await sleep();
-  const ang=bestAngle(g,w,h);await sleep();
+  const ang=tilt!==undefined?tilt:bestAngle(g,w,h);await sleep();
   const rot=Math.abs(ang)>0.05?rotateGray(g,w,h,ang,255):g;
   say('finding text');await sleep();
   await wk.setParameters({tessedit_pageseg_mode:'11',preserve_interword_spaces:'1'});
@@ -400,15 +437,50 @@ async function readPass(wk,g0,w,h,r,known,say){
     const b=L.bbox,hg=b.y1-b.y0,pad=Math.round(hg*.3),a=Math.max(0,b.y0-pad),e=Math.min(h,b.y1+pad);
     const d2=await wk.recognize(grayCanvas(rot,w,a,e));
     const p=parseRowText(d2.data.text.replace(/\n/g,' '),known);if(p)rows.push(p);
+    else if(/leave|rdo|\bNW\b/i.test(d2.data.text))(d2.data.text.split(/\d/)[0].toUpperCase().match(/\b[A-Z]{2}\b/g)||[]).forEach(t=>{if(known.includes(t))rows.push({off:t})});
   }
   return rows;
 }
 let STG=[];
+function warpGray(im,P){
+  const d=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]),[a,b,c,e]=P;
+  const tw=(d(a,b)+d(e,c))/2,th=(d(a,e)+d(b,c))/2,W=1600,H=Math.round(Math.min(2400,W*th/tw)),m=30;
+  const dx1=b[0]-c[0],dx2=e[0]-c[0],sx=a[0]-b[0]+c[0]-e[0],dy1=b[1]-c[1],dy2=e[1]-c[1],sy=a[1]-b[1]+c[1]-e[1],den=dx1*dy2-dx2*dy1;
+  const g=(sx*dy2-dx2*sy)/den,h=(dx1*sy-sx*dy1)/den,A=b[0]-a[0]+g*b[0],B=e[0]-a[0]+h*e[0],D=b[1]-a[1]+g*b[1],E=e[1]-a[1]+h*e[1];
+  const w2=W+2*m,h2=H+2*m,o=new Float32Array(w2*h2);
+  for(let y=0;y<h2;y++)for(let x=0;x<w2;x++){
+    const u=(x-m)/W,v=(y-m)/H,z=g*u+h*v+1;
+    const px=Math.max(0,Math.min(im.w-1.001,(A*u+B*v+a[0])/z)),py=Math.max(0,Math.min(im.h-1.001,(D*u+E*v+a[1])/z));
+    const x0=px|0,y0=py|0,fx=px-x0,fy=py-y0,i=y0*im.w+x0,G=im.g;
+    o[y*w2+x]=G[i]*(1-fx)*(1-fy)+G[i+1]*fx*(1-fy)+G[i+im.w]*(1-fx)*fy+G[i+im.w+1]*fx*fy;
+  }
+  return{g:o,w:w2,h:h2};
+}
+/* resolves to 4 points (TL,TR,BR,BL) in image pixels, null to read as is, false to cancel */
+function pickCorners(im){return new Promise(res=>{
+  const c=$('crc'),x=c.getContext('2d'),k=Math.min((innerWidth-16)/im.w,(innerHeight-170)/im.h);
+  c.width=Math.round(im.w*k);c.height=Math.round(im.h*k);
+  const bg=grayCanvas(im.g,im.w,0,im.h);
+  const P=[[.1,.15],[.9,.15],[.9,.85],[.1,.85]].map(p=>[p[0]*c.width,p[1]*c.height]);
+  const draw=()=>{x.drawImage(bg,0,0,c.width,c.height);x.strokeStyle='#ffd400';x.lineWidth=2;
+    x.beginPath();P.forEach((p,i)=>i?x.lineTo(...p):x.moveTo(...p));x.closePath();x.stroke();
+    P.forEach(p=>{x.beginPath();x.arc(p[0],p[1],11,0,7);x.stroke()})};
+  let on=-1,last;
+  const at=ev=>{const r=c.getBoundingClientRect();return[(ev.clientX-r.left)*c.width/r.width,(ev.clientY-r.top)*c.height/r.height]};
+  c.onpointerdown=ev=>{last=at(ev);const ds=P.map(p=>Math.hypot(p[0]-last[0],p[1]-last[1]));on=ds.indexOf(Math.min(...ds));c.setPointerCapture(ev.pointerId)};
+  c.onpointermove=ev=>{if(on<0)return;const q=at(ev);P[on]=[Math.max(0,Math.min(c.width,P[on][0]+q[0]-last[0])),Math.max(0,Math.min(c.height,P[on][1]+q[1]-last[1]))];last=q;draw()};
+  c.onpointerup=c.onpointercancel=()=>{on=-1};
+  const end=v=>{$('crn').hidden=true;res(v)};
+  $('crok').onclick=()=>end(P.map(p=>[p[0]/k,p[1]/k]));$('crskip').onclick=()=>end(null);$('crno').onclick=()=>end(false);
+  $('crn').hidden=false;draw();
+})}
 function mergeRows(sets,known){
-  const exact={},unk=[];
+  const exact={},unk=[],off={},on={};
+  sets.flat().forEach(r=>{if(r.off)off[r.off]=(off[r.off]||0)+1;else if(r.strict&&r.known)on[r.ini]=(on[r.ini]||0)+1});
+  const isOff=i=>(off[i]||0)>0&&off[i]>=(on[i]||0);
   sets.forEach(rows=>rows.forEach(r=>{
     if(!r.strict)return;
-    if(r.known){const e=exact[r.ini+'|'+r.start]||(exact[r.ini+'|'+r.start]={ini:r.ini,start:r.start,n:0});e.n++}
+    if(r.known&&!isOff(r.ini)){const e=exact[r.ini+'|'+r.start]||(exact[r.ini+'|'+r.start]={ini:r.ini,start:r.start,n:0});e.n++}
     else{const u=unk.find(x=>x.start===r.start&&x.toks.some(a=>r.toks.some(b=>cDist(a,b)<=0.8)));
       if(u){u.n++;r.toks.forEach(t=>{if(!u.toks.includes(t))u.toks.push(t)})}else unk.push({start:r.start,toks:r.toks.slice(),guess:r.ini,n:1})}
   }));
@@ -416,7 +488,7 @@ function mergeRows(sets,known){
   const out=Object.values(best).map(x=>({ini:x.ini,start:x.start,ok:true}));
   const matched=new Set(out.map(x=>x.ini));
   unk.sort((a,b)=>b.n-a.n).forEach(u=>{
-    const all=rankKnown(u.toks,known),top=all[0];
+    const all=rankKnown(u.toks,known.filter(k=>!isOff(k))),top=all[0];
     if(top&&top.cost<=1&&matched.has(top.ini)&&out.some(o=>o.ini===top.ini&&o.start===u.start))return;
     const free=all.filter(c=>!matched.has(c.ini));
     if(free[0]&&free[0].cost<=1&&(!free[1]||free[1].cost-free[0].cost>=0.4)){matched.add(free[0].ini);out.push({ini:free[0].ini,start:u.start,ok:true,fuzzy:true})}
@@ -463,14 +535,23 @@ $('ph').onchange=async()=>{
   const rs=$('rs'),btn=$('pick');$('rev').innerHTML='';STG=[];
   try{
     btn.disabled=true;rs.textContent='Preparing photo…';await sleep();
-    const im=await loadGray(f,2200),known=st.emps.map(e=>e.ini),wk=await getWorker(),sets=[];
-    for(const r of [1,2])sets.push(await readPass(wk,im.g,im.w,im.h,r,known,m=>{rs.textContent='Reading photo (pass '+r+' of 2): '+m+'…'}));
+    let im=await loadGray(f,4000);
+    const P=await pickCorners(im);
+    if(P===false){rs.textContent='';return}
+    const flat=P?warpGray(im,P):null,k0=Math.min(1,2200/Math.max(im.w,im.h));if(k0<1)im=scaleGray(im.g,im.w,im.h,k0);
+    const known=st.emps.map(e=>e.ini),wk=await getWorker(),sets=[];
+    const imgs=flat?[im,flat]:[im];
+    for(let n=0;n<imgs.length;n++){const m0=imgs[n];
+      rs.textContent='Measuring the tilt…';await sleep();
+      const te=await estTilt(wk,m0.g,m0.w,m0.h),tilt=te.n>=6?te.ang:undefined;
+      for(const r of [1,2])sets.push(await readPass(wk,m0.g,m0.w,m0.h,r,known,m=>{rs.textContent='Reading photo (pass '+(n*2+r)+' of '+imgs.length*2+'): '+m+'…'},tilt));
+    }
     $('rawt').textContent=JSON.stringify(sets,null,0);$('raw').hidden=false;
     STG=mergeRows(sets,known);
     if(!STG.length){rs.textContent='I couldn\u2019t find any rows for people working today. Try a straighter, closer, evenly lit photo, or tap people below.';return}
     renderStage();
     const bad=STG.filter(x=>!x.ok).length;
-    rs.textContent='Read '+STG.length+' row'+(STG.length>1?'s':'')+' from the photo'+(bad?' ('+bad+' in red need you to pick who it is)':'')+'. Check the times, then tap Add all.';
+    rs.textContent='Read '+STG.length+' row'+(STG.length>1?'s':'')+' from the photo'+(bad?' ('+bad+' in red need you to pick who it is)':'')+'. Check the times, then tap Add all.'+(STG.filter(x=>x.ok).length<7?' That looks low: if people are missing, retake the photo straighter and closer so the table fills the frame.':'');
   }catch(e){const m=(e&&e.message)||'error';rs.textContent=/engine/.test(m)?'The photo-reading files didn\u2019t load from this site. Make sure the whole folder, including the \u201ctess\u201d folder, was uploaded, then reopen the app while online. You can still tap people below.':'Couldn\u2019t read the photo ('+m+'). Try again or tap people below.'}
   finally{btn.disabled=false}
 };
@@ -623,7 +704,7 @@ function updDays(){const n=(st.days||[]).length;$('logs').textContent=n?n+' day'
 $('exp').onclick=async()=>{
   const n=(st.days||[]).length;if(!n){$('expm').textContent='Nothing to export yet.';return}
   const t=exportText();
-  try{await navigator.clipboard.writeText(t);$('expm').textContent='Copied ✓ Paste it into your chat with me.';$('expt').hidden=true}
+  try{await navigator.clipboard.writeText(t);$('expm').textContent='Copied ✓';$('expt').hidden=true}
   catch(e){$('expt').hidden=false;$('expt').value=t;$('expt').select();$('expm').textContent='Copy not available here: select the text below and copy it.'}
 };
 let clrT=null;
