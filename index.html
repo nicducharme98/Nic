@@ -18,12 +18,12 @@ html{scroll-padding-top:env(safe-area-inset-top,0px)}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--text);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:16px;max-width:700px;margin-inline:auto}
 h1{font-size:22px;margin:4px 0 14px}h2{font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:22px 0 8px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:0;padding:12px;margin-bottom:10px}
 .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 label{font-size:13px;color:var(--muted);display:flex;flex-direction:column;gap:3px;flex:1;min-width:90px}
 label.ck{flex-direction:row;align-items:center;color:var(--text);min-width:0;flex:0 0 auto;font-size:14px}
 label.ck input{width:auto}
-input,select{font:inherit;padding:9px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--text);width:100%}
+input,select{font:inherit;padding:9px;border:1px solid var(--line);border-radius:0;background:var(--bg);color:var(--text);width:100%}
 button{font:inherit;border:0;border-radius:10px;padding:11px 14px;background:var(--accent);color:var(--accent-t);font-weight:600}
 button:disabled{opacity:.6}
 button.sec{background:transparent;color:var(--text);border:1px solid var(--line)}
@@ -36,9 +36,9 @@ button.chip.on{background:var(--accent);color:var(--accent-t);border-color:var(-
 .lg{display:flex;gap:10px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin:2px 0 10px}
 .lg span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:-1px;background:var(--c,var(--bar))}
 .rl{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
-.rl span{border:1px solid var(--line);border-radius:8px;padding:2px 4px 2px 8px;font-size:13px;display:inline-flex;align-items:center}
+.rl span{border:1px solid var(--line);border-radius:0;padding:2px 4px 2px 8px;font-size:13px;display:inline-flex;align-items:center}
 .rl button.x{padding:0 6px;font-size:16px}
-.tw{overflow-x:auto;border:1px solid var(--line);border-radius:12px;background:var(--card)}
+.tw{overflow-x:auto;border:1px solid var(--line);border-radius:0;background:var(--card)}
 table{border-collapse:separate;border-spacing:0;font-size:12px;width:100%}
 th,td{border-right:1px solid var(--line);border-bottom:1px solid var(--line);text-align:center;padding:0;min-width:27px;height:30px}
 th{font-size:11px;font-weight:600;background:var(--card);color:var(--muted)}
@@ -60,15 +60,15 @@ button.tile.on{background:var(--accent);color:var(--accent-t);border-color:var(-
 button.tile.off{opacity:.5}
 #pop{position:fixed;inset:0;background:rgba(0,0,0,.5);display:flex;align-items:flex-end;justify-content:center;z-index:50}
 #pop[hidden]{display:none}
-.pcard{background:var(--card);width:100%;max-width:520px;border-radius:18px 18px 0 0;padding:16px;padding-bottom:calc(16px + env(safe-area-inset-bottom,0px))}
+.pcard{background:var(--card);width:100%;max-width:520px;border-radius:0;padding:16px;padding-bottom:calc(16px + env(safe-area-inset-bottom,0px))}
 .sg{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
 .sg button{display:flex;flex-direction:column;align-items:center;padding:10px 4px;background:var(--bg);color:var(--text);border:1px solid var(--line)}
 .sg button b{font-size:18px}.sg button span{font-size:11px;color:var(--muted);font-weight:400}
 td.w,td.t{font-size:11px;font-weight:700}td.w{color:var(--accent-t)}
-.fold{display:flex;justify-content:space-between;align-items:center;width:100%;margin:22px 0 8px;padding:12px 14px;background:var(--card);color:var(--text);border:1px solid var(--line);border-radius:14px;font-weight:600}
+.fold{display:flex;justify-content:space-between;align-items:center;width:100%;margin:22px 0 8px;padding:12px 14px;background:var(--card);color:var(--text);border:1px solid var(--line);border-radius:0;font-weight:600}
 .rlab{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:12px 0 6px}
 button.tile{position:relative}
-#tilesOn:empty::before{content:"Tap someone below to add them to today";grid-column:1/-1;color:var(--muted);font-size:13px;text-align:center;padding:12px;border:1px dashed var(--line);border-radius:12px}
+#tilesOn:empty::before{content:"Tap someone below to add them to today";grid-column:1/-1;color:var(--muted);font-size:13px;text-align:center;padding:12px;border:1px dashed var(--line);border-radius:0}
 td.w.j{border-right-color:var(--bar)}td.t.j{border-right-color:var(--amber)}
 button.tile.ns{border-style:dashed;opacity:.7}
 button.tile.ns span::after{content:"\A not staffing";white-space:pre;font-size:10px}
@@ -93,11 +93,15 @@ button.rbar.done{opacity:.5;border-style:dashed}
 #asg[hidden]{display:none}
 #crn[hidden]{display:none!important}
 #crn .sec{color:#fff}
-#ver{position:fixed;right:8px;bottom:calc(6px + env(safe-area-inset-bottom,0px));font-size:11px;color:var(--muted);opacity:.75;pointer-events:none;z-index:5}
+.howto{margin:0 0 8px;border:1px solid var(--line);color:var(--text);font-size:15px}
+.howto summary{min-height:52px;padding:15px 14px;font-weight:600;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.howto ul{margin:0;padding:0 14px 12px 32px;color:var(--muted);font-size:14px}
+.howto li{margin-bottom:6px}
+button.stgt{display:flex;justify-content:space-between;align-items:center;gap:8px;flex:1;min-height:48px;text-align:left;background:var(--card);color:var(--text);border:1px solid var(--line);border-radius:0}
 </style>
 </head>
 <body>
-<h1>Daily Shift Planner <span class="m" style="font-size:13px">Smart start</span></h1>
+<h1>Daily Shift Planner <span class="m" id="ver" style="font-size:13px"></span></h1>
 
 <button class="fold" id="empt"><span id="empl">Employees</span><span id="empa">▸</span></button>
 <div id="empb" hidden>
@@ -119,7 +123,7 @@ button.rbar.done{opacity:.5;border-style:dashed}
   <div class="tiles" id="tilesOff"></div>
   <button class="sec big" id="clr">Clear today's roster</button>
   <p class="m" style="margin:14px 0 6px">Or fill the roster from a photo of the duty board:</p>
-  <details class="m" style="margin:0 0 8px;font-size:13px"><summary>How to take a photo that reads well</summary><ul style="padding-left:18px">
+  <details class="howto"><summary>How to take a photo that reads well</summary><ul>
   <li>On the computer, make the Duty Board window as large as you can (maximize it, large font view if available).</li>
   <li>Stand straight in front of the screen with the phone level, not off to one side or tilted.</li>
   <li>Fill the frame with the table, from the column titles to the last name.</li>
@@ -127,7 +131,7 @@ button.rbar.done{opacity:.5;border-style:dashed}
   <li>If you see wavy stripes, move slightly closer or farther and retake.</li></ul></details>
   <input type="file" id="ph" accept="image/*" hidden>
   <button class="big" id="pick" style="margin-top:0">📷 Take or choose a photo of the duty board</button>
-  <p class="m" style="margin:8px 0 0;font-size:12px">Photos are read on this phone and never uploaded. Reading can take a few minutes. It works best straight-on and close, so the table fills the frame, in even light. Initials it can’t match are listed for you to fix.</p>
+  <p class="m" style="margin:8px 0 0;font-size:12px">Photos are processed locally on your device and never uploaded, which can take up to a few minutes. This process works best straight-on and close, in even light, with the photo filling the entire frame. If unable to read initials, they will be indicated for you to fix before activating in the roster.</p>
   <p class="m" id="rs" style="margin:8px 0 0"></p>
   <div id="rev"></div>
   <details id="raw" hidden><summary class="m">Show what was read</summary><pre id="rawt" style="white-space:pre-wrap;font-size:11px;color:var(--muted)"></pre></details>
@@ -141,7 +145,7 @@ button.rbar.done{opacity:.5;border-style:dashed}
 <div class="card"><p class="m" id="logs" style="margin:0 0 8px"></p>
 <div class="row"><button class="sec" id="exp">Copy export (last 14 days)</button><button class="x" id="logc" style="font-size:13px;text-decoration:underline">clear log</button></div>
 <p class="m" id="expm" style="margin:8px 0 0"></p>
-<textarea id="expt" readonly hidden style="width:100%;height:140px;margin-top:8px;font:11px monospace;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:8px"></textarea></div>
+<textarea id="expt" readonly hidden style="width:100%;height:140px;margin-top:8px;font:11px monospace;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:0;padding:8px"></textarea></div>
 <p class="m" id="off" style="text-align:center;margin-top:24px;font-size:12px"></p>
 
 <div id="crn" hidden style="position:fixed;inset:0;z-index:60;background:#000;color:#fff;display:flex;flex-direction:column;align-items:center;padding:max(10px,env(safe-area-inset-top)) 8px max(10px,env(safe-area-inset-bottom))">
@@ -152,10 +156,9 @@ button.rbar.done{opacity:.5;border-style:dashed}
 <div id="pop" hidden><div class="pcard"><div class="s"><b id="popt"></b><button class="x" id="popc" aria-label="Close">×</button></div><div class="sg" id="popb"></div><div class="row" style="margin-top:10px"><label>Other time<input type="time" id="popo"></label><button class="sec" id="popg" style="align-self:flex-end">Use</button></div><label class="ck" style="margin-top:12px"><input type="checkbox" id="popf">Counts as staffing today</label>
 <button class="sec big" id="popn">Not working today</button></div></div>
 <script src="./tess/tesseract.min.js"></script>
-<div id="ver"></div>
 <script>
 const $=id=>document.getElementById(id);
-const APP_VERSION='24';$('ver').textContent='v'+APP_VERSION;
+const APP_VERSION='26';$('ver').textContent='v'+APP_VERSION;
 const OPEN=6,CLOSE=23,WF=8,WT=17;
 const fmt=h=>{const x=h%24;return (x%12||12)+(x>=12?'pm':'am')};
 const lab=h=>{const x=h%24;return (x%12||12)+(x>=12?'p':'a')};
@@ -441,7 +444,7 @@ async function readPass(wk,g0,w,h,r,known,say,tilt){
   }
   return rows;
 }
-let STG=[];
+let STG=[],STGMIN=false;
 function warpGray(im,P){
   const d=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]),[a,b,c,e]=P;
   const tw=(d(a,b)+d(e,c))/2,th=(d(a,e)+d(b,c))/2,W=1600,H=Math.round(Math.min(2400,W*th/tw)),m=30;
@@ -501,9 +504,15 @@ function renderStage(){
   if(!STG.length)return;
   const ready=STG.filter(x=>x.ok&&!x.done),head=document.createElement('div');
   head.className='row';head.style.cssText='margin:12px 0 6px;justify-content:space-between';
-  head.innerHTML='<span class="m">Read from the photo</span>';
+  const bad=STG.filter(x=>!x.ok&&!x.done).length,tog=document.createElement('button');
+  tog.type='button';tog.className='stgt';tog.setAttribute('aria-expanded',String(!STGMIN));tog.innerHTML='<span></span><span aria-hidden="true"></span>';
+  tog.firstChild.textContent='Read from the photo ('+STG.length+')'+(STGMIN&&bad?', '+bad+' to fix':'');
+  tog.lastChild.textContent=STGMIN?'▸':'▾';
+  tog.onclick=()=>{STGMIN=!STGMIN;renderStage();$('rev').querySelector('.stgt').focus({preventScroll:true})};
+  head.appendChild(tog);
   const all=document.createElement('button');all.textContent='Add all ('+ready.length+')';all.disabled=!ready.length;all.onclick=addAllStage;
   head.appendChild(all);rev.appendChild(head);
+  if(STGMIN)return;
   STG.forEach(x=>{
     const b=document.createElement('button');b.className='rbar'+(x.ok?'':' bad')+(x.done?' done':'');
     b.innerHTML='<b></b><span></span>';
@@ -532,7 +541,7 @@ function openAssign(x){
 $('pick').onclick=()=>$('ph').click();
 $('ph').onchange=async()=>{
   const f=$('ph').files[0];$('ph').value='';if(!f)return;
-  const rs=$('rs'),btn=$('pick');$('rev').innerHTML='';STG=[];
+  const rs=$('rs'),btn=$('pick');$('rev').innerHTML='';STG=[];STGMIN=false;
   try{
     btn.disabled=true;rs.textContent='Preparing photo…';await sleep();
     let im=await loadGray(f,4000);
